@@ -1,11 +1,36 @@
-# Zero-Training Dog Threat Detection
+# Real-Time Canine Threat & Overlap Detection
 
-This project implements a zero-training, real-time bounding box kinematic tracking system to identify dog threats (attacks or thrashing behavior). It utilizes a pre-trained YOLO model combined with mathematical heuristics to detect sudden acceleration or rapid aspect-ratio variance.
+This project implements a robust bounding box kinematic tracking system to identify aggressive dog behaviors and alert users to potential human-canine conflicts. It utilizes an optimized YOLOv11 Medium model combined with mathematical heuristics to detect sudden acceleration, rapid aspect-ratio variance (thrashing), and dangerous spatial overlaps.
+
+## Demo Output
+
+You can watch the system track the dog and human simultaneously, calculating speed and overlap in real-time:
+
+[**▶️ Click Here to Watch the Demo Video (output.mp4)**](output.mp4)
+
+*(Note: Click the link above to view the processed video directly on GitHub).*
+
+---
 
 ## Features
-- **Zero-Training Required**: Uses pre-trained COCO weights (`yolo11m.pt`).
-- **Kinematic Logic**: Tracks centroid velocity and bounding box aspect ratios over a 10-frame history.
-- **GPU Accelerated**: Runs entirely within an isolated NVIDIA CUDA Docker container.
+
+### 1. Multi-Subject Tracking
+The system actively tracks both `person` and `dog` classes using persistent IDs. It calculates the centroid of both bounding boxes across every frame, maintaining a spatial history to understand their movement vectors.
+
+### 2. Kinematic Behavior Logic
+By keeping a 10-frame history of the dog's movement, the system calculates physical behavior using raw mathematics:
+- **Acceleration**: Detects sudden lunges by measuring velocity spikes (trigger threshold: `> 15.0 px/frame²`).
+- **Thrashing**: Detects violent shaking or erratic movement by calculating bounding box aspect-ratio variance (trigger threshold: `> 0.05`).
+
+### 3. Human-Dog Overlap Alerts
+The core safety feature is spatial intersection logic. The system continuously calculates the intersection area between human bounding boxes and dog bounding boxes. 
+- If an intersection occurs while the dog exhibits high acceleration or thrashing, the system immediately flags the dog as an **"ALERT"** threat.
+- If the overlap occurs without erratic behavior, it monitors the interaction safely.
+
+### 4. GPU Accelerated
+Runs entirely within an isolated NVIDIA CUDA Docker container to ensure maximum FPS without bogging down edge-device CPUs.
+
+---
 
 ## How to Run (Using Docker)
 
@@ -13,7 +38,7 @@ To avoid dependency conflicts and ensure GPU acceleration, this project is desig
 
 ### Prerequisites
 1. [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running.
-2. (Optional but Recommended) NVIDIA Container Toolkit for GPU support.
+2. NVIDIA Container Toolkit for GPU support.
 
 ### Running Inference
 
@@ -24,13 +49,7 @@ To avoid dependency conflicts and ensure GPU acceleration, this project is desig
 docker-compose run --rm detector python detect_threat.py your_video.mp4
 ```
 
-> **Note**: If you want to run it in the background, use the detached flag (`-d`) and give it a name:
-> ```bash
-> docker-compose run -d --name dog-detector detector python detect_threat.py your_video.mp4
-> ```
-> You can then view the logs in real-time with: `docker logs -f dog-detector`
-
 ### Output
-Because GUI popups (`cv2.imshow`) can cause crashes in headless container environments (like WSL/Windows without X11 properly configured), the script is designed to safely process the video headlessly. 
+Because GUI popups (`cv2.imshow`) can cause crashes in headless container environments, the script is designed to safely process the video headlessly. 
 
-Upon completion, it will generate a new **`output.mp4`** file in the root directory containing the tracking visuals and "Safe/ALERT" bounding boxes.
+Upon completion, it will overwrite the **`output.mp4`** file in the root directory containing the tracking visuals and the "Safe/ALERT" bounding boxes.

@@ -7,6 +7,7 @@
 *.avi
 *.mov
 *.mkv
+!output.mp4
 
 # Python Cache
 __pycache__/
