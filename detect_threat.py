@@ -38,7 +38,7 @@ class DogTracker:
         centroids = list(hist["centroids"])
         
         if len(centroids) < 3:
-            return False
+            return False, 0
             
         velocities = []
         for i in range(1, len(centroids)):
@@ -58,12 +58,21 @@ class DogTracker:
         ACCEL_THRESH = 15.0
         AR_VAR_THRESH = 0.05
         
-        return max_accel > ACCEL_THRESH or ar_var > AR_VAR_THRESH
+        # Calculate risk score (0-100) based on how close/past thresholds the metrics are
+        accel_score = min(100, (max_accel / ACCEL_THRESH) * 50)
+        ar_score = min(100, (ar_var / AR_VAR_THRESH) * 50)
+        risk_score = min(100, int(accel_score + ar_score))
+        
+        threat = max_accel > ACCEL_THRESH or ar_var > AR_VAR_THRESH
+        return threat, risk_score
 
 def main(source):
     tracker = DogTracker()
     cap = cv2.VideoCapture(source)
-    model = YOLO("yolo11m.pt")
+    
+    # Reverting back to the single Vanilla YOLO26s model (trained on COCO)
+    # COCO Class 0 = Person, Class 16 = Dog
+    model = YOLO("yolo26s.pt")
     
     # Save output as a video file to avoid Qt/GUI crashing on Windows
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -86,6 +95,8 @@ def main(source):
             break
             
         frame_count += 1
+        
+        # Run inference using the single vanilla model
         results = model.track(frame, persist=True, classes=[0, 16], verbose=False)
         
         humans = []
@@ -111,15 +122,22 @@ def main(source):
                     break
                     
             threat = False
+            risk_score = 0
             if overlap:
-                threat = tracker.is_threat(track_id)
+                threat, risk_score = tracker.is_threat(track_id)
                 
             color = (0, 0, 255) if threat else (0, 255, 0)
-            text = "ALERT: ATTACK/THRASHING" if threat else "Safe"
+            text_alert = "ALERT: ATTACK/THRASHING" if threat else "Safe"
+            text_score = f"RISK SCORE: {risk_score}/100"
             
             x1, y1, x2, y2 = map(int, dog_box)
             cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-            cv2.putText(frame, text, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 3)
+            
+            if overlap:
+                # Display risk score above the alert when there is human-dog overlap
+                cv2.putText(frame, text_score, (x1, y1 - 35), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 3)
+            
+            cv2.putText(frame, text_alert, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 3)
             
         out.write(frame)
         if frame_count % 30 == 0:
