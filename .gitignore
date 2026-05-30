@@ -6,6 +6,9 @@
 *.avi
 *.mov
 *.mkv
+!output.mp4
+!1_output.mp4
+!2_output.mp4
 
 # Datasets
 datasets/
